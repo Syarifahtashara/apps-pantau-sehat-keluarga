@@ -1,0 +1,6 @@
+{
+  "name": "Pantau Sehat Keluarga",
+  "description": "Aplikasi pemantauan kesehatan orang tua dan keluarga untuk berat badan (BMI), tekanan darah, gula darah, kolesterol, dan asam urat dengan grafik tren, analisis AI, serta ekspor PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

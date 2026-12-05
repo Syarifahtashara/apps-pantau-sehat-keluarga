@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumberInRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptionalBoundedString(data, 'photoURL', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMember(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'gender', 'age', 'heightCm', 'medicalHistory', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'relation', 'gender', 'age', 'heightCm', 'medicalHistory', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isOptionalBoundedString(data, 'relation', 40)
+        && data.gender in ['Laki-laki', 'Perempuan']
+        && data.age is number && data.age >= 1 && data.age <= 130
+        && data.heightCm is number && data.heightCm >= 50 && data.heightCm <= 250
+        && data.medicalHistory is list
+        && data.medicalHistory.size() <= 15
+        && (data.medicalHistory.size() == 0 || (data.medicalHistory[0] is string && data.medicalHistory[0].size() <= 60))
+        && isOptionalBoundedString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthCheckup(data, userId) {
+      return data.keys().hasAll(['ownerId', 'memberId', 'checkDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'memberId', 'checkDate',
+          'weightKg', 'systolic', 'diastolic', 'heartRate',
+          'bloodSugar', 'bloodSugarMode', 'cholesterol', 'uricAcid',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.memberId is string && isValidId(data.memberId)
+        && data.checkDate is string && data.checkDate.size() == 10 && data.checkDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isOptionalNumberInRange(data, 'weightKg', 10, 350)
+        && isOptionalNumberInRange(data, 'systolic', 40, 300)
+        && isOptionalNumberInRange(data, 'diastolic', 20, 200)
+        && isOptionalNumberInRange(data, 'heartRate', 25, 250)
+        && isOptionalNumberInRange(data, 'bloodSugar', 20, 900)
+        && (!('bloodSugarMode' in data) || data.bloodSugarMode in ['sewaktu', 'puasa', '2jam_pp'])
+        && isOptionalNumberInRange(data, 'cholesterol', 30, 1000)
+        && isOptionalNumberInRange(data, 'uricAcid', 0.5, 30)
+        && isOptionalBoundedString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthAdvice(data, userId, memberId) {
+      return data.keys().hasAll(['ownerId', 'memberId', 'summary', 'foodsToEat', 'foodsToAvoid', 'exercisePlan', 'warnings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'memberId', 'summary', 'foodsToEat', 'foodsToAvoid', 'exercisePlan', 'warnings', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.memberId is string && data.memberId == memberId && isValidId(data.memberId)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500
+        && data.foodsToEat is list && data.foodsToEat.size() <= 20
+        && (data.foodsToEat.size() == 0 || (data.foodsToEat[0] is string && data.foodsToEat[0].size() <= 250))
+        && data.foodsToAvoid is list && data.foodsToAvoid.size() <= 20
+        && (data.foodsToAvoid.size() == 0 || (data.foodsToAvoid[0] is string && data.foodsToAvoid[0].size() <= 250))
+        && data.exercisePlan is list && data.exercisePlan.size() <= 15
+        && (data.exercisePlan.size() == 0 || (data.exercisePlan[0] is string && data.exercisePlan[0].size() <= 250))
+        && data.warnings is list && data.warnings.size() <= 10
+        && (data.warnings.size() == 0 || (data.warnings[0] is string && data.warnings[0].size() <= 250))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow get: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(memberId)
+          && isOwner(userId)
+          && isValidFamilyMember(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(memberId)
+          && isOwner(userId)
+          && isValidFamilyMember(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'relation', 'gender', 'age', 'heightCm', 'medicalHistory', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+      }
+
+      match /checkups/{checkupId} {
+        allow get: if isValidId(userId) && isValidId(checkupId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(checkupId)
+          && isOwner(userId)
+          && isValidHealthCheckup(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/members/$(incoming().memberId));
+        allow update: if isValidId(userId) && isValidId(checkupId)
+          && isOwner(userId)
+          && isValidHealthCheckup(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'checkDate', 'weightKg', 'systolic', 'diastolic', 'heartRate',
+            'bloodSugar', 'bloodSugarMode', 'cholesterol', 'uricAcid',
+            'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(checkupId) && isOwner(userId);
+      }
+
+      match /recommendations/{memberId} {
+        allow get: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(memberId)
+          && isOwner(userId)
+          && isValidHealthAdvice(incoming(), userId, memberId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/members/$(memberId));
+        allow update: if isValidId(userId) && isValidId(memberId)
+          && isOwner(userId)
+          && isValidHealthAdvice(incoming(), userId, memberId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'summary', 'foodsToEat', 'foodsToAvoid', 'exercisePlan', 'warnings', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+      }
+    }
+  }
+}

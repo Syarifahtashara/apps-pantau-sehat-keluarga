@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google account profile owning family health records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "A parent or family member whose health checkups are tracked.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "relation": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Laki-laki", "Perempuan"]
+        },
+        "age": {
+          "type": "number"
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "medicalHistory": {
+          "type": "array",
+          "description": "Bounded list of pre-existing conditions (max 15 items)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "gender", "age", "heightCm", "medicalHistory", "createdAt", "updatedAt"]
+    },
+    "HealthCheckup": {
+      "title": "HealthCheckup",
+      "description": "Periodic health checkup measurement entry for a family member.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "checkDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "systolic": {
+          "type": "number"
+        },
+        "diastolic": {
+          "type": "number"
+        },
+        "heartRate": {
+          "type": "number"
+        },
+        "bloodSugar": {
+          "type": "number"
+        },
+        "bloodSugarMode": {
+          "type": "string",
+          "enum": ["sewaktu", "puasa", "2jam_pp"]
+        },
+        "cholesterol": {
+          "type": "number"
+        },
+        "uricAcid": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "memberId", "checkDate", "createdAt", "updatedAt"]
+    },
+    "HealthAdvice": {
+      "title": "HealthAdvice",
+      "description": "Saved personalized diet and exercise guidance for a family member.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "foodsToEat": {
+          "type": "array"
+        },
+        "foodsToAvoid": {
+          "type": "array"
+        },
+        "exercisePlan": {
+          "type": "array"
+        },
+        "warnings": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "memberId", "summary", "foodsToEat", "foodsToAvoid", "exercisePlan", "warnings", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated per authenticated Google UID."
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family members/parents belonging to the authenticated account."
+    },
+    "/users/{userId}/checkups/{checkupId}": {
+      "schema": { "$ref": "#/entities/HealthCheckup" },
+      "description": "Health checkup measurements linked to a valid family member."
+    },
+    "/users/{userId}/recommendations/{memberId}": {
+      "schema": { "$ref": "#/entities/HealthAdvice" },
+      "description": "Personalized diet and exercise recommendations per family member."
+    }
+  }
+}
